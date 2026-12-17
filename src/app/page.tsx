@@ -105,6 +105,59 @@ export default function Dashboard() {
   }, []);
 
   useEffect(() => {
+    const client = createSupabaseBrowserClient();
+    if (!client) return;
+    const supabaseClient = client;
+    let active = true;
+
+    async function reloadRemoteData() {
+      const { data: sessionData } = await supabaseClient.auth.getSession();
+      if (!active || !sessionData.session) return;
+      const [{ data: remoteVehicles, error: vehiclesError }, { data: remoteDeadlines, error: deadlinesError }] =
+        await Promise.all([
+          supabaseClient.from("vehicles").select("id,nickname,plate,type").eq("active", true),
+          supabaseClient.from("deadlines")
+            .select("id,vehicle_id,type_id,title,due_date,own_milestones,status,snoozed_until,type:document_types(name,default_milestones)")
+            .eq("status", "ativo"),
+        ]);
+      if (!active || vehiclesError || deadlinesError) return;
+      setVehicles((remoteVehicles ?? []).map((item) => ({
+        id: item.id,
+        nickname: item.nickname,
+        plate: item.plate ?? "",
+        type: item.type,
+      })));
+      setDeadlines((remoteDeadlines ?? []).filter((item) => item.due_date).map((item) => {
+        const type = Array.isArray(item.type) ? item.type[0] : item.type;
+        const normalizedType = Object.entries(typeLabels).find(([, label]) => label === type?.name)?.[0] ?? "outros";
+        return {
+          id: item.id,
+          vehicleId: item.vehicle_id,
+          title: item.title ?? type?.name ?? "Prazo",
+          type: normalizedType,
+          dueDate: item.due_date!,
+          milestones: item.own_milestones?.length
+            ? item.own_milestones
+            : type?.default_milestones ?? [30, 15, 7, 1, 0],
+          status: item.status,
+          snoozedUntil: item.snoozed_until ?? undefined,
+        };
+      }));
+    }
+
+    const channel = supabaseClient
+      .channel("dashboard-sync")
+      .on("postgres_changes", { event: "*", schema: "public", table: "vehicles" }, reloadRemoteData)
+      .on("postgres_changes", { event: "*", schema: "public", table: "deadlines" }, reloadRemoteData)
+      .subscribe();
+
+    return () => {
+      active = false;
+      void supabaseClient.removeChannel(channel);
+    };
+  }, []);
+
+  useEffect(() => {
     if (!hydrated) return;
     localStorage.setItem("asc-vehicles", JSON.stringify(vehicles));
     localStorage.setItem("asc-deadlines", JSON.stringify(deadlines));

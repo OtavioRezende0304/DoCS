@@ -17,6 +17,10 @@ export default function VehiclesPage() {
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState("");
+  const [shareOpen, setShareOpen] = useState(false);
+  const [shareVehicleId, setShareVehicleId] = useState("");
+  const [shareEmail, setShareEmail] = useState("");
+  const [shareRole, setShareRole] = useState("gestor");
 
   useEffect(() => {
     const saved = localStorage.getItem("asc-vehicles");
@@ -50,6 +54,39 @@ export default function VehiclesPage() {
         next: "Nenhum prazo cadastrado",
       })));
     });
+  }, []);
+
+  useEffect(() => {
+    const client = createSupabaseBrowserClient();
+    if (!client) return;
+    const supabaseClient = client;
+    let active = true;
+    async function reloadVehicles() {
+      const { data: sessionData } = await supabaseClient.auth.getSession();
+      if (!active || !sessionData.session) return;
+      const { data: remote, error } = await supabaseClient
+        .from("vehicles")
+        .select("id,nickname,plate,type")
+        .eq("active", true)
+        .order("nickname");
+      if (!error) {
+        setVehicles((remote ?? []).map((vehicle) => ({
+          id: vehicle.id,
+          nickname: vehicle.nickname,
+          plate: vehicle.plate ?? "",
+          type: vehicle.type,
+          next: "Nenhum prazo cadastrado",
+        })));
+      }
+    }
+    const channel = supabaseClient
+      .channel("vehicles-sync")
+      .on("postgres_changes", { event: "*", schema: "public", table: "vehicles" }, reloadVehicles)
+      .subscribe();
+    return () => {
+      active = false;
+      void supabaseClient.removeChannel(channel);
+    };
   }, []);
 
   async function addVehicle(event: FormEvent<HTMLFormElement>) {
@@ -98,6 +135,33 @@ export default function VehiclesPage() {
     setOpen(false);
   }
 
+  async function shareVehicle(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!shareVehicleId || !shareEmail.trim()) {
+      setMessage("Selecione o veículo e informe o e-mail da pessoa.");
+      return;
+    }
+    const supabase = createSupabaseBrowserClient();
+    if (!supabase) return;
+    const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+    if (sessionError || !sessionData.session) {
+      setMessage("Sua sessão expirou. Entre novamente.");
+      return;
+    }
+    const { error } = await supabase.rpc("share_vehicle_by_email", {
+      p_vehicle_id: shareVehicleId,
+      p_email: shareEmail.trim(),
+      p_role: shareRole,
+    });
+    if (error) {
+      setMessage(`Não foi possível compartilhar: ${error.message}`);
+      return;
+    }
+    setShareOpen(false);
+    setShareEmail("");
+    setMessage("Veículo compartilhado. A pessoa precisa usar o mesmo e-mail no app.");
+  }
+
   return (
     <AppShell>
     <main className="main" style={{ minHeight: "100vh" }}>
@@ -108,6 +172,16 @@ export default function VehiclesPage() {
             <Link href={`/veiculos/${vehicle.id}`}><strong>{vehicle.nickname}</strong></Link>
             <span>{vehicle.plate} · {vehicle.type}</span>
             <p className="muted">{vehicle.next}</p>
+            <button
+              type="button"
+              className="small-btn"
+              onClick={() => {
+                setShareVehicleId(vehicle.id);
+                setShareOpen(true);
+              }}
+            >
+              Compartilhar
+            </button>
           </article>
         ))}
         {!vehicles.length && <p className="muted">Nenhum veículo cadastrado.</p>}
@@ -139,6 +213,43 @@ export default function VehiclesPage() {
             <div className="modal-actions">
               <button type="button" className="small-btn" onClick={() => setOpen(false)}>Cancelar</button>
               <button className="primary" type="submit">Salvar veículo</button>
+            </div>
+          </form>
+        </div>
+      )}
+      {shareOpen && (
+        <div className="modal-backdrop" role="dialog" aria-modal="true">
+          <form className="modal" onSubmit={shareVehicle}>
+            <h2>Compartilhar veículo</h2>
+            <div className="grid-form">
+              <label className="field full">Veículo
+                <select value={shareVehicleId} onChange={(event) => setShareVehicleId(event.target.value)}>
+                  {vehicles.map((vehicle) => (
+                    <option key={vehicle.id} value={vehicle.id}>
+                      {vehicle.nickname}{vehicle.plate ? ` · ${vehicle.plate}` : ""}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="field full">E-mail da pessoa
+                <input
+                  type="email"
+                  required
+                  value={shareEmail}
+                  onChange={(event) => setShareEmail(event.target.value)}
+                  placeholder="nome@example.com"
+                />
+              </label>
+              <label className="field full">Acesso
+                <select value={shareRole} onChange={(event) => setShareRole(event.target.value)}>
+                  <option value="gestor">Gestor — pode alterar prazos</option>
+                  <option value="motorista">Motorista — somente consulta</option>
+                </select>
+              </label>
+            </div>
+            <div className="modal-actions">
+              <button type="button" className="small-btn" onClick={() => setShareOpen(false)}>Cancelar</button>
+              <button className="primary" type="submit">Compartilhar</button>
             </div>
           </form>
         </div>

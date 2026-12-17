@@ -51,6 +51,39 @@ export default function DriversPage() {
     });
   }, []);
 
+  useEffect(() => {
+    const client = createSupabaseBrowserClient();
+    if (!client) return;
+    const supabaseClient = client;
+    let active = true;
+    async function reloadDrivers() {
+      const { data: sessionData } = await supabaseClient.auth.getSession();
+      if (!active || !sessionData.session) return;
+      const { data: remoteDrivers, error } = await supabaseClient
+        .from("drivers")
+        .select("id,name,cnh_category,cnh_expiry,toxicology_expiry")
+        .order("created_at", { ascending: false });
+      if (error) return;
+      const loaded = (remoteDrivers ?? []).map((driver) => ({
+        id: driver.id,
+        name: driver.name,
+        category: driver.cnh_category ?? "",
+        cnhExpiry: driver.cnh_expiry ?? "",
+        toxicologyExpiry: driver.toxicology_expiry ?? "",
+      }));
+      setDrivers(loaded);
+      localStorage.setItem("asc-drivers", JSON.stringify(loaded));
+    }
+    const channel = supabaseClient
+      .channel("drivers-sync")
+      .on("postgres_changes", { event: "*", schema: "public", table: "drivers" }, reloadDrivers)
+      .subscribe();
+    return () => {
+      active = false;
+      void supabaseClient.removeChannel(channel);
+    };
+  }, []);
+
   async function addDriver(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
