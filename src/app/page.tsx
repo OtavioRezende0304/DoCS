@@ -1,11 +1,10 @@
 "use client";
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { daysRemaining, defaultMilestones, getDeadlineStatus, todayInSaoPaulo } from "@/lib/deadlines";
 import { createSupabaseBrowserClient } from "@/lib/supabase";
 import { deadlineCreateSchema } from "@/lib/schemas";
+import { AppShell } from "@/components/app-shell";
 
 
 type Deadline = {
@@ -47,7 +46,6 @@ const typeLabels: Record<string, string> = {
 };
 
 export default function Dashboard() {
-  const router = useRouter();
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [deadlines, setDeadlines] = useState<Deadline[]>([]);
   const [vehicleFilter, setVehicleFilter] = useState("todos");
@@ -297,17 +295,7 @@ export default function Dashboard() {
   }
 
   return (
-    <div className="shell">
-      <aside className="sidebar">
-        <div className="brand"><span className="brand-mark">V</span> Vencimentos</div>
-        <nav>
-          <Link className="nav-link active" href="/">▦ <span>Painel</span></Link>
-          <Link className="nav-link" href="/veiculos">▰ <span>Veículos</span></Link>
-          <Link className="nav-link" href="/motoristas">♟ <span>Motoristas</span></Link>
-          <Link className="nav-link" href="/configuracoes">⚙ <span>Configurações</span></Link>
-        </nav>
-      </aside>
-
+    <AppShell>
       <main className="main">
         <header className="topbar">
           <div>
@@ -370,13 +358,6 @@ export default function Dashboard() {
         </section>
       </main>
 
-      <nav className="mobile-nav">
-        <button className="active">▦<br />Painel</button>
-        <button onClick={() => router.push("/veiculos")}>▰<br />Veículos</button>
-        <button onClick={() => setModal("prazo")}>＋<br />Novo</button>
-        <button onClick={() => router.push("/configuracoes")}>⚙<br />Conta</button>
-      </nav>
-
       {modal === "prazo" && (
         <div className="modal-backdrop" role="dialog" aria-modal="true">
           <form className="modal" onSubmit={addDeadline}>
@@ -425,6 +406,6 @@ export default function Dashboard() {
           </form>
         </div>
       )}
-    </div>
+    </AppShell>
   );
 }

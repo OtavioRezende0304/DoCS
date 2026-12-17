@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import { createSupabaseBrowserClient } from "@/lib/supabase";
+import { AppShell } from "@/components/app-shell";
 import Link from "next/link";
 
 type Vehicle = {
@@ -98,11 +99,12 @@ export default function VehiclesPage() {
   }
 
   return (
+    <AppShell>
     <main className="main" style={{ minHeight: "100vh" }}>
-      <header className="topbar"><div><span className="muted">Sua frota</span><h1>Veículos</h1></div><Link className="small-btn" href="/motoristas" style={{ textDecoration: "none" }}>Motoristas</Link><button className="primary" onClick={() => setOpen(true)}>+ Novo veículo</button></header>
+      <header className="topbar"><div><span className="muted">Sua frota</span><h1>Veículos</h1></div><button className="primary" onClick={() => setOpen(true)}>+ Novo veículo</button></header>
       <section className="stats" style={{ gridTemplateColumns: "repeat(2, minmax(0, 1fr))" }}>
         {vehicles.map((vehicle) => (
-          <article className="stat" key={vehicle.plate}>
+          <article className="stat" key={vehicle.id}>
             <Link href={`/veiculos/${vehicle.id}`}><strong>{vehicle.nickname}</strong></Link>
             <span>{vehicle.plate} · {vehicle.type}</span>
             <p className="muted">{vehicle.next}</p>
@@ -142,5 +144,6 @@ export default function VehiclesPage() {
         </div>
       )}
     </main>
+    </AppShell>
   );
 }

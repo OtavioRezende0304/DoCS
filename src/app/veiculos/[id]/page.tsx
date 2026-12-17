@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { createSupabaseBrowserClient } from "@/lib/supabase";
+import { AppShell } from "@/components/app-shell";
 
 import { daysRemaining, getDeadlineStatus, todayInSaoPaulo } from "@/lib/deadlines";
 
@@ -14,26 +15,111 @@ export default function VehicleDetailPage() {
   const params = useParams<{ id: string }>();
   const [vehicle, setVehicle] = useState<Vehicle | null>(null);
   const [deadlines, setDeadlines] = useState<Deadline[]>([]);
-  const [today, setToday] = useState("2026-12-16");
+  const [today] = useState(() => todayInSaoPaulo(new Date()));
   const [uploadMessage, setUploadMessage] = useState("");
+  const [loadError, setLoadError] = useState("");
+  const [loadedVehicleId, setLoadedVehicleId] = useState<string | null>(null);
 
   useEffect(() => {
-    const savedVehicles = localStorage.getItem("asc-vehicles");
-    const savedDeadlines = localStorage.getItem("asc-deadlines");
-    queueMicrotask(() => {
-      const vehicles: Vehicle[] = savedVehicles ? JSON.parse(savedVehicles) : [];
-      setVehicle(vehicles.find((item) => item.id === params.id) ?? {
-        id: params.id,
-        nickname: "Veículo",
-        plate: "---",
-        type: "Outro",
+    let active = true;
+
+    async function loadVehicle() {
+      const supabase = createSupabaseBrowserClient();
+      if (!supabase) {
+        const vehicles: Vehicle[] = JSON.parse(localStorage.getItem("asc-vehicles") ?? "[]");
+        const savedDeadlines: Deadline[] = JSON.parse(localStorage.getItem("asc-deadlines") ?? "[]");
+        if (active) {
+          setVehicle(vehicles.find((item) => item.id === params.id) ?? null);
+          setDeadlines(savedDeadlines.filter((item) => item.vehicleId === params.id));
+          setLoadError("");
+          setLoadedVehicleId(params.id);
+        }
+        return;
+      }
+
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (!active) return;
+      if (sessionError || !sessionData.session) {
+        setLoadError("Faça login novamente para ver este veículo.");
+        setVehicle(null);
+        setLoadedVehicleId(params.id);
+        return;
+      }
+
+      const [{ data: remoteVehicle, error: vehicleError }, { data: remoteDeadlines, error: deadlinesError }] = await Promise.all([
+        supabase.from("vehicles")
+          .select("id,nickname,plate,type")
+          .eq("id", params.id)
+          .eq("active", true)
+          .maybeSingle(),
+        supabase.from("deadlines")
+          .select("id,vehicle_id,title,due_date,own_milestones,status,type:document_types(name,default_milestones)")
+          .eq("vehicle_id", params.id)
+          .eq("status", "ativo"),
+      ]);
+      if (!active) return;
+      if (vehicleError || deadlinesError) {
+        setLoadError("Não foi possível carregar os dados deste veículo. Verifique a conexão e as permissões do Supabase.");
+        setVehicle(null);
+        setLoadedVehicleId(params.id);
+        return;
+      }
+      if (!remoteVehicle) {
+        setLoadError("Veículo não encontrado ou sem acesso.");
+        setVehicle(null);
+        setLoadedVehicleId(params.id);
+        return;
+      }
+
+      setVehicle({
+        id: remoteVehicle.id,
+        nickname: remoteVehicle.nickname,
+        plate: remoteVehicle.plate ?? "",
+        type: remoteVehicle.type,
       });
-      setDeadlines(savedDeadlines ? JSON.parse(savedDeadlines).filter((item: Deadline) => item.vehicleId === params.id) : []);
-      setToday(todayInSaoPaulo(new Date()));
-    });
+      setDeadlines((remoteDeadlines ?? []).filter((item) => item.due_date).map((item) => {
+        const type = Array.isArray(item.type) ? item.type[0] : item.type;
+        return {
+          id: item.id,
+          vehicleId: item.vehicle_id,
+          title: item.title ?? type?.name ?? "Prazo",
+          dueDate: item.due_date ?? "",
+          milestones: item.own_milestones?.length
+            ? item.own_milestones
+            : type?.default_milestones ?? [30, 15, 7, 1, 0],
+          status: "ativo" as const,
+        };
+      }));
+      setLoadError("");
+      setLoadedVehicleId(params.id);
+    }
+
+    void loadVehicle();
+    return () => {
+      active = false;
+    };
   }, [params.id]);
 
-  if (!vehicle) return <main className="main">Carregando veículo...</main>;
+  const loading = loadedVehicleId !== params.id;
+
+  if (loading) {
+    return (
+      <AppShell>
+        <main className="main">Carregando veículo...</main>
+      </AppShell>
+    );
+  }
+
+  if (!vehicle) {
+    return (
+      <AppShell>
+        <main className="main">
+          <p className="muted" role="alert">{loadError || "Veículo não encontrado."}</p>
+          <Link className="primary" href="/veiculos" style={{ textDecoration: "none" }}>Voltar para veículos</Link>
+        </main>
+      </AppShell>
+    );
+  }
 
   async function uploadAttachment(deadlineId: string, file?: File) {
     if (!file) return;
@@ -63,6 +149,7 @@ export default function VehicleDetailPage() {
   }
 
   return (
+    <AppShell>
     <main className="main" style={{ minHeight: "100vh" }}>
       <header className="topbar">
         <div><span className="muted">{vehicle.plate} · {vehicle.type}</span><h1>{vehicle.nickname}</h1></div>
@@ -95,5 +182,6 @@ export default function VehicleDetailPage() {
         {uploadMessage && <p className="muted" style={{ padding: 18 }}>{uploadMessage}</p>}
       </section>
     </main>
+    </AppShell>
   );
 }

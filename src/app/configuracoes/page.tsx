@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createSupabaseBrowserClient } from "@/lib/supabase";
+import { AppShell } from "@/components/app-shell";
 
 
 type InstallPromptEvent = Event & {
@@ -322,6 +323,7 @@ export default function SettingsPage() {
   }
 
   return (
+    <AppShell>
     <main className="main" style={{ minHeight: "100vh" }}>
       <header className="topbar"><div><span className="muted">Conta e avisos</span><h1>Configurações</h1></div></header>
       <section className="panel" style={{ padding: 18 }}>
@@ -362,5 +364,6 @@ export default function SettingsPage() {
         {message && <p className="muted" role="status">{message}</p>}
       </section>
     </main>
+    </AppShell>
   );
 }

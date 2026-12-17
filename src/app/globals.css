@@ -299,13 +299,16 @@ button, input, select, textarea {
     border-top: 1px solid var(--line);
     padding: 8px 6px env(safe-area-inset-bottom);
   }
-  .mobile-nav button {
+  .mobile-nav a {
+    display: block;
     border: 0;
     background: transparent;
     color: #728078;
     font-size: 11px;
+    text-align: center;
+    text-decoration: none;
   }
-  .mobile-nav button.active { color: var(--ink); }
+  .mobile-nav a.active { color: var(--ink); }
   .grid-form { grid-template-columns: 1fr; }
   .field.full { grid-column: auto; }
 }

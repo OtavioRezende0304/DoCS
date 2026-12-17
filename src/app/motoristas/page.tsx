@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import { createSupabaseBrowserClient } from "@/lib/supabase";
+import { AppShell } from "@/components/app-shell";
 
 
 type Driver = { id: string; name: string; category: string; cnhExpiry: string; toxicologyExpiry: string };
@@ -9,10 +10,45 @@ type Driver = { id: string; name: string; category: string; cnhExpiry: string; t
 export default function DriversPage() {
   const [drivers, setDrivers] = useState<Driver[]>([]);
   const [open, setOpen] = useState(false);
+  const [message, setMessage] = useState("");
 
   useEffect(() => {
-    const saved = localStorage.getItem("asc-drivers");
-    if (saved) queueMicrotask(() => setDrivers(JSON.parse(saved)));
+    const supabase = createSupabaseBrowserClient();
+    if (!supabase) {
+      const saved = localStorage.getItem("asc-drivers");
+      if (saved) queueMicrotask(() => setDrivers(JSON.parse(saved)));
+      return;
+    }
+
+    supabase.auth.getSession().then(async ({ data, error: sessionError }) => {
+      if (sessionError) {
+        setMessage(`Não foi possível verificar sua sessão: ${sessionError.message}`);
+        return;
+      }
+      if (!data.session) {
+        const saved = localStorage.getItem("asc-drivers");
+        if (saved) setDrivers(JSON.parse(saved));
+        return;
+      }
+
+      const { data: remoteDrivers, error } = await supabase.from("drivers")
+        .select("id,name,cnh_category,cnh_expiry,toxicology_expiry")
+        .order("created_at", { ascending: false });
+      if (error) {
+        setMessage(`Não foi possível carregar motoristas: ${error.message}`);
+        return;
+      }
+
+      const loaded = (remoteDrivers ?? []).map((driver) => ({
+        id: driver.id,
+        name: driver.name,
+        category: driver.cnh_category ?? "",
+        cnhExpiry: driver.cnh_expiry ?? "",
+        toxicologyExpiry: driver.toxicology_expiry ?? "",
+      }));
+      setDrivers(loaded);
+      localStorage.setItem("asc-drivers", JSON.stringify(loaded));
+    });
   }, []);
 
   async function addDriver(event: FormEvent<HTMLFormElement>) {
@@ -25,27 +61,35 @@ export default function DriversPage() {
       cnhExpiry: String(form.get("cnhExpiry")),
       toxicologyExpiry: String(form.get("toxicologyExpiry") ?? ""),
     };
+    const supabase = createSupabaseBrowserClient();
+    if (supabase) {
+      const { data, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError || !data.session) {
+        setMessage("Sua sessão expirou. Entre novamente para salvar o motorista.");
+        return;
+      }
+      const { error } = await supabase.from("drivers").insert({
+        id: driver.id,
+        user_id: data.session.user.id,
+        name: driver.name,
+        cnh_category: driver.category,
+        cnh_expiry: driver.cnhExpiry,
+        toxicology_expiry: driver.toxicologyExpiry || null,
+      });
+      if (error) {
+        setMessage(`Não foi possível salvar o motorista: ${error.message}`);
+        return;
+      }
+    }
     const next = [...drivers, driver];
     setDrivers(next);
     localStorage.setItem("asc-drivers", JSON.stringify(next));
-
-    const supabase = createSupabaseBrowserClient();
-    if (supabase) {
-      const { data } = await supabase.auth.getSession();
-      if (data.session) {
-        await supabase.from("drivers").insert({
-          user_id: data.session.user.id,
-          name: driver.name,
-          cnh_category: driver.category,
-          cnh_expiry: driver.cnhExpiry,
-          toxicology_expiry: driver.toxicologyExpiry || null,
-        });
-      }
-    }
+    setMessage("");
     setOpen(false);
   }
 
   return (
+    <AppShell>
     <main className="main" style={{ minHeight: "100vh" }}>
       <header className="topbar">
         <div><span className="muted">Condutores</span><h1>Motoristas</h1></div>
@@ -61,6 +105,7 @@ export default function DriversPage() {
         ))}
         {!drivers.length && <p className="muted">Nenhum motorista cadastrado.</p>}
       </section>
+      {message && <p className="muted" role="alert">{message}</p>}
       {open && (
         <div className="modal-backdrop" role="dialog" aria-modal="true">
           <form className="modal" onSubmit={addDriver}>
@@ -87,5 +132,6 @@ export default function DriversPage() {
         </div>
       )}
     </main>
+    </AppShell>
   );
 }
