@@ -94,6 +94,23 @@ export default function SettingsPage() {
   }
 
   async function enablePush() {
+    const supabase = createSupabaseBrowserClient();
+    if (!supabase) {
+      setMessage("Configure NEXT_PUBLIC_SUPABASE_URL e NEXT_PUBLIC_SUPABASE_ANON_KEY no ambiente do app e reinicie o servidor.");
+      return;
+    }
+    const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+    if (sessionError || !sessionData.session) {
+      setMessage("Faça login novamente antes de ativar as notificações.");
+      return;
+    }
+
+    const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
+    if (!publicKey) {
+      setMessage("Configure NEXT_PUBLIC_VAPID_PUBLIC_KEY para ativar o push.");
+      return;
+    }
+
     if (!("Notification" in window) || !("serviceWorker" in navigator)) {
       setMessage("Este navegador não suporta notificações web.");
       return;
@@ -102,12 +119,6 @@ export default function SettingsPage() {
     const permission = await Notification.requestPermission();
     if (permission !== "granted") {
       setMessage("Permissão de notificação não concedida.");
-      return;
-    }
-
-    const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
-    if (!publicKey) {
-      setMessage("Configure NEXT_PUBLIC_VAPID_PUBLIC_KEY para ativar o push.");
       return;
     }
 
@@ -134,29 +145,18 @@ export default function SettingsPage() {
 
     localStorage.setItem("asc-push-subscription", JSON.stringify(subscription));
 
-    const supabase = createSupabaseBrowserClient();
-    if (supabase) {
-      const { data } = await supabase.auth.getSession();
-      const userId = data.session?.user.id;
-      if (!userId) {
-        setMessage("Faça login novamente para registrar este dispositivo.");
-        return;
-      }
-      const json = subscription.toJSON();
-      const { error } = await supabase.from("push_subscriptions").upsert({
-          user_id: userId,
-          endpoint: subscription.endpoint,
-          p256dh: json.keys?.p256dh,
-          auth: json.keys?.auth,
-          device_name: navigator.userAgent,
-          active: true,
-        }, { onConflict: "user_id,endpoint" });
-      if (error) {
-        setMessage(`Não foi possível registrar este dispositivo: ${error.message}`);
-        return;
-      }
-    } else {
-      setMessage("Configure o Supabase para registrar a assinatura de notificações.");
+    const userId = sessionData.session.user.id;
+    const json = subscription.toJSON();
+    const { error } = await supabase.from("push_subscriptions").upsert({
+      user_id: userId,
+      endpoint: subscription.endpoint,
+      p256dh: json.keys?.p256dh,
+      auth: json.keys?.auth,
+      device_name: navigator.userAgent,
+      active: true,
+    }, { onConflict: "user_id,endpoint" });
+    if (error) {
+      setMessage(`Não foi possível registrar este dispositivo: ${error.message}`);
       return;
     }
 
