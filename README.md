@@ -30,7 +30,7 @@ npm run build
 1. Crie um projeto em https://supabase.com.
 2. Em **Authentication > URL Configuration**, adicione `http://localhost:3000/auth/callback` e o domínio final da Vercel.
 3. Para login Google, configure o provedor Google no painel de autenticação.
-4. Execute, em ordem, as migrações `202612160001_initial.sql`, `202612170001_grant_api_table_privileges.sql` e `202612170002_vehicle_documents.sql` no SQL Editor do Supabase.
+4. Execute, em ordem, as migrações `202612160001_initial.sql`, `202612170001_grant_api_table_privileges.sql`, `202612170002_vehicle_documents.sql` e `202612170003_tag_monthly_notification.sql` no SQL Editor do Supabase.
 5. Copie a URL do projeto e a chave publicável (anon) para `.env.local`.
 
 ### Erro de login PKCE
@@ -61,7 +61,7 @@ Sem Supabase configurado, os cadastros ficam apenas neste navegador e os avisos 
 ### 1. Supabase
 
 1. Crie um projeto gratuito no Supabase.
-2. Abra **SQL Editor** e execute, nesta ordem, `supabase/migrations/202612160001_initial.sql`, `supabase/migrations/202612170001_grant_api_table_privileges.sql` e `supabase/migrations/202612170002_vehicle_documents.sql`. Se as migrações iniciais já foram executadas, execute somente as migrações novas necessárias.
+2. Abra **SQL Editor** e execute, nesta ordem, `supabase/migrations/202612160001_initial.sql`, `supabase/migrations/202612170001_grant_api_table_privileges.sql`, `supabase/migrations/202612170002_vehicle_documents.sql` e `supabase/migrations/202612170003_tag_monthly_notification.sql`. Se as migrações iniciais já foram executadas, execute somente as migrações novas necessárias.
 3. Em **Authentication > Providers**, habilite E-mail e, se desejar, Google.
 4. Em **Authentication > URL Configuration**, adicione:
    - `http://localhost:3000/auth/callback`

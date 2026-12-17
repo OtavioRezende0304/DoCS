@@ -20,7 +20,7 @@ export const defaultMilestones: Record<string, number[]> = {
   licenciamento: [30, 15, 7, 1, 0],
   ipva: [30, 15, 7, 1, 0],
   seguro: [30, 15, 7, 1, 0],
-  tag: [30, 7, 0],
+  tag: [30],
   cnh: [90, 60, 30, 7],
   toxico: [90, 60, 30, 7],
   revisao: [15, 7],

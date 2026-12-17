@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { decideNotifications, daysRemaining, getDeadlineStatus, getKmStatus, todayInSaoPaulo } from "./deadlines";
+import { decideNotifications, defaultMilestones, daysRemaining, getDeadlineStatus, getKmStatus, todayInSaoPaulo } from "./deadlines";
 
 describe("lógica de prazos", () => {
+  it("usa o marco de 30 dias para tags de pedágio", () => {
+    expect(defaultMilestones.tag).toEqual([30]);
+  });
+
   it("envia no marco exato", () => {
     const result = decideNotifications(
       [{ id: "1", dueDate: "2026-12-23", milestones: [30, 15, 7, 1, 0] }],

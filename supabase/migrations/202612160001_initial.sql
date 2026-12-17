@@ -156,7 +156,7 @@ values
   ('Licenciamento', 'calendar', '{30,15,7,1,0}'),
   ('IPVA', 'receipt', '{30,15,7,1,0}'),
   ('Seguro', 'shield', '{30,15,7,1,0}'),
-  ('Tag de pedágio', 'tag', '{30,7,0}'),
+  ('Tag de pedágio', 'tag', '{30}'),
   ('CNH', 'id-card', '{90,60,30,7}'),
   ('Exame toxicológico', 'flask', '{90,60,30,7}'),
   ('Revisão e óleo', 'wrench', '{15,7}'),
