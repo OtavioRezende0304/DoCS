@@ -8,6 +8,13 @@ export async function GET(request: NextRequest) {
   const code = requestUrl.searchParams.get("code");
   const tokenHash = requestUrl.searchParams.get("token_hash");
   const type = requestUrl.searchParams.get("type");
+  const authError = requestUrl.searchParams.get("error_code")
+    ?? requestUrl.searchParams.get("error");
+
+  if (authError) {
+    const error = authError === "otp_expired" ? "otp_expired" : "link-invalido";
+    return NextResponse.redirect(new URL(`/login?error=${error}`, request.url));
+  }
 
   if (!url || !key) {
     return NextResponse.redirect(new URL("/login?error=configuracao", request.url));

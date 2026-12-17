@@ -24,6 +24,7 @@ async function LoginContent({
   const messages: Record<string, string> = {
     configuracao: "Supabase não configurado.",
     "link-invalido": "Este link de acesso não é válido.",
+    otp_expired: "Este link expirou ou já foi usado. Solicite um novo link e abra-o logo em seguida.",
   };
   const isPkceVerifierError = params.error?.toLowerCase().includes("pkce code verifier not found");
   const initialMessage = isPkceVerifierError
