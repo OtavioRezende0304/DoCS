@@ -3,10 +3,12 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
+import { Suspense } from "react";
 
 const navigationItems = [
   { href: "/", icon: "▦", label: "Painel" },
   { href: "/veiculos", icon: "▰", label: "Veículos" },
+  { href: "/documentos", icon: "▤", label: "Documentos" },
   { href: "/motoristas", icon: "♟", label: "Motoristas" },
   { href: "/configuracoes", icon: "⚙", label: "Configurações" },
 ];
@@ -17,7 +19,7 @@ function isActivePath(pathname: string, href: string) {
     : pathname === href || pathname.startsWith(`${href}/`);
 }
 
-export function AppShell({ children }: { children: ReactNode }) {
+function AppShellContent({ children }: { children: ReactNode }) {
   const pathname = usePathname();
 
   return (
@@ -57,5 +59,29 @@ export function AppShell({ children }: { children: ReactNode }) {
         })}
       </nav>
     </div>
+  );
+}
+
+export function AppShell({ children }: { children: ReactNode }) {
+  return (
+    <Suspense
+      fallback={
+        <div className="shell">
+          <aside className="sidebar">
+            <div className="brand"><span className="brand-mark">V</span> Vencimentos</div>
+            <nav aria-label="Navegação principal">
+              {navigationItems.map((item) => (
+                <Link key={item.href} className="nav-link" href={item.href}>
+                  {item.icon} <span>{item.label}</span>
+                </Link>
+              ))}
+            </nav>
+          </aside>
+          {children}
+        </div>
+      }
+    >
+      <AppShellContent>{children}</AppShellContent>
+    </Suspense>
   );
 }

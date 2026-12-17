@@ -3,8 +3,6 @@ import "./globals.css";
 import { RegisterServiceWorker } from "@/components/register-sw";
 import { AuthGate } from "@/components/auth-gate";
 
-export const instant = false;
-
 export const metadata: Metadata = {
   title: "Vencimentos | ASC",
   description: "Controle os prazos dos seus veículos",

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Suspense } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { createSupabaseBrowserClient } from "@/lib/supabase";
@@ -12,6 +13,20 @@ type Vehicle = { id: string; nickname: string; plate: string; type: string };
 type Deadline = { id: string; vehicleId: string; title: string; dueDate: string; milestones: number[]; status: "ativo" | "renovado" | "arquivado" };
 
 export default function VehicleDetailPage() {
+  return (
+    <Suspense
+      fallback={
+        <AppShell>
+          <main className="main">Carregando veículo...</main>
+        </AppShell>
+      }
+    >
+      <VehicleDetailContent />
+    </Suspense>
+  );
+}
+
+function VehicleDetailContent() {
   const params = useParams<{ id: string }>();
   const [vehicle, setVehicle] = useState<Vehicle | null>(null);
   const [deadlines, setDeadlines] = useState<Deadline[]>([]);
